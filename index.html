@@ -1,0 +1,1497 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>YOLO Architecture Evolution Framework</title>
+  <link href="https://fonts.googleapis.com/css2?family=Space+Mono:wght@400;700&family=DM+Serif+Display&family=DM+Sans:ital,wght@0,300;0,400;0,500;0,600;0,700;1,400&display=swap" rel="stylesheet">
+  <style>
+    *, *::before, *::after {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+    :root {
+      --bg: #f7f5f0;
+      --surface: #ffffff;
+      --ink: #1a1612;
+      --ink2: #4a4540;
+      --ink3: #7a7570;
+      --border: rgba(26, 22, 18, 0.15);
+    }
+    body {
+      background: var(--bg);
+      color: var(--ink);
+      font-family: 'DM Sans', sans-serif;
+      min-height: 100vh;
+      overflow-x: hidden;
+      position: relative;
+    }
+    body::before {
+      content: "";
+      position: fixed;
+      inset: 0;
+      background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='300' height='300'%3E%3Cfilter id='n'%3E%3CfeTurbulence baseFrequency='.8'/%3E%3C/filter%3E%3Crect width='300' height='300' filter='url(%23n)' opacity='.03'/%3E%3C/svg%3E");
+      pointer-events: none;
+      z-index: 1;
+    }
+    header {
+      height: 75px;
+      border-bottom: 2px solid var(--ink);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0 40px;
+      position: relative;
+      z-index: 2;
+      background: var(--bg);
+    }
+    .logo {
+      font-family: 'DM Serif Display', serif;
+      font-size: 38px;
+      letter-spacing: 6px;
+      user-select: none;
+      display: flex;
+      gap: 2px;
+    }
+    .logo span:nth-child(1) { color: #5e4b8b; border-bottom: 3px solid #5e4b8b; }
+    .logo span:nth-child(2) { color: #005b94; border-bottom: 3px solid #005b94; }
+    .logo span:nth-child(3) { color: #00828a; border-bottom: 3px solid #00828a; }
+    .logo span:nth-child(4) { color: #d9531e; border-bottom: 3px solid #d9531e; }
+    
+    .header-title {
+      font-family: 'Space Mono', monospace;
+      font-size: 12px;
+      color: var(--ink3);
+      letter-spacing: 1px;
+      text-transform: uppercase;
+      font-weight: 700;
+    }
+    .layout {
+      display: flex;
+      height: calc(100vh - 135px);
+      position: relative;
+      z-index: 2;
+    }
+    .wheel-area {
+      width: 630px;
+      flex-shrink: 0;
+      border-right: 2px solid var(--ink);
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      padding: 15px;
+      position: relative;
+      background: var(--bg);
+    }
+    #wheel {
+      width: 600px;
+      height: 600px;
+      max-width: 100%;
+      max-height: 100%;
+      overflow: visible;
+    }
+    .detail-panel {
+      flex: 1;
+      padding: 40px 50px;
+      overflow-y: auto;
+      background: #faf8f5;
+      height: 100%;
+    }
+    .panel-inner {
+      max-width: 680px;
+    }
+    .empty-state {
+      margin-top: 50px;
+      font-family: 'Space Mono', monospace;
+      color: var(--ink3);
+      line-height: 2;
+      font-size: 14px;
+      background: var(--surface);
+      padding: 30px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      box-shadow: 0 4px 15px rgba(0,0,0,0.03);
+    }
+    .breadcrumb {
+      font-family: 'Space Mono', monospace;
+      font-size: 11px;
+      text-transform: uppercase;
+      letter-spacing: 1px;
+      margin-bottom: 15px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+    .breadcrumb-item {
+      cursor: pointer;
+      text-decoration: underline;
+      transition: opacity 0.2s;
+    }
+    .breadcrumb-item:hover {
+      opacity: 0.7;
+    }
+    .breadcrumb-separator {
+      color: var(--ink3);
+      text-decoration: none;
+    }
+    .breadcrumb-current {
+      font-weight: 700;
+      text-decoration: none;
+      cursor: default;
+    }
+    .comp-card {
+      display: none;
+    }
+    .comp-card.active {
+      display: block;
+      animation: fadeIn 0.25s ease-out forwards;
+    }
+    @keyframes fadeIn {
+      from {
+        opacity: 0;
+        transform: translateY(6px);
+      }
+      to {
+        opacity: 1;
+        transform: translateY(0);
+      }
+    }
+    .comp-name {
+      font-family: 'DM Serif Display', serif;
+      font-size: 34px;
+      line-height: 1.15;
+      margin-bottom: 16px;
+    }
+    .comp-tag {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-family: 'Space Mono', monospace;
+      font-size: 11px;
+      padding: 5px 12px;
+      background: var(--ink);
+      color: #ffffff;
+      text-transform: uppercase;
+      letter-spacing: 1px;
+      margin-bottom: 15px;
+      border-radius: 3px;
+      font-weight: 700;
+    }
+    .comp-item-desc {
+      font-size: 15px;
+      line-height: 1.75;
+      color: var(--ink2);
+      margin-bottom: 25px;
+    }
+    .section-title {
+      font-family: 'Space Mono', monospace;
+      font-size: 12px;
+      letter-spacing: 1.5px;
+      text-transform: uppercase;
+      margin: 24px 0 14px 0;
+      padding-bottom: 8px;
+      border-bottom: 1px solid var(--border);
+      color: var(--ink3);
+      font-weight: 700;
+    }
+
+    /* Single Unified Group Box for Outer Ring Click */
+    .unified-group-box {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 24px;
+      box-shadow: 0 4px 16px rgba(0,0,0,0.04);
+      display: flex;
+      flex-direction: column;
+      gap: 20px;
+    }
+    .group-item {
+      padding-bottom: 18px;
+      border-bottom: 1px solid var(--border);
+    }
+    .group-item:last-child {
+      padding-bottom: 0;
+      border-bottom: none;
+    }
+    .group-item-title {
+      font-family: 'DM Serif Display', serif;
+      font-size: 21px;
+      color: var(--ink);
+      margin-bottom: 8px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .group-item-def {
+      font-size: 14.5px;
+      line-height: 1.75;
+      color: var(--ink2);
+    }
+
+    .clickable-list-item {
+      padding: 16px 20px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      margin-bottom: 12px;
+      cursor: pointer;
+      transition: all 0.2s ease;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+    .clickable-list-item:hover {
+      transform: translateX(5px);
+      border-color: var(--ink);
+      box-shadow: 0 4px 12px rgba(0,0,0,0.06);
+    }
+    .clickable-list-item .item-title {
+      font-family: 'DM Serif Display', serif;
+      font-size: 20px;
+      color: var(--ink);
+    }
+    .clickable-list-item .item-arrow {
+      font-family: 'Space Mono', monospace;
+      font-size: 16px;
+      color: var(--ink3);
+      transition: color 0.2s;
+    }
+    .clickable-list-item:hover .item-arrow {
+      color: var(--ink);
+    }
+    .back-btn {
+      display: none;
+      background: var(--surface);
+      border: 1.5px solid var(--ink);
+      color: var(--ink);
+      padding: 8px 16px;
+      font-family: 'Space Mono', monospace;
+      font-size: 12px;
+      font-weight: 700;
+      cursor: pointer;
+      margin-bottom: 20px;
+      transition: all 0.2s ease;
+      border-radius: 4px;
+      box-shadow: 0 2px 5px rgba(0,0,0,0.05);
+    }
+    .back-btn.visible {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .back-btn:hover {
+      background: var(--ink);
+      color: #ffffff;
+    }
+    .legend {
+      height: 60px;
+      display: flex;
+      border-top: 2px solid var(--ink);
+      background: var(--bg);
+      position: relative;
+      z-index: 2;
+    }
+    .legend-item {
+      flex: 1;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      padding: 0 10px;
+      cursor: pointer;
+      transition: background 0.2s;
+      border-right: 1px solid var(--border);
+    }
+    .legend-item:last-child {
+      border-right: none;
+    }
+    .legend-item:hover {
+      background: rgba(0,0,0,0.04);
+    }
+    .legend-icon {
+      width: 22px;
+      height: 22px;
+      border-radius: 50%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: #ffffff;
+      font-family: 'Space Mono', monospace;
+      font-size: 11px;
+      font-weight: 700;
+      flex-shrink: 0;
+    }
+    .legend-text {
+      font-family: 'DM Sans', sans-serif;
+      font-size: 11px;
+      font-weight: 600;
+      color: var(--ink);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    /* SVG Ring Interactive Styles */
+    .domain-ring path, .sub-ring path, .outer-sub-ring path {
+      transition: all 0.2s ease;
+      cursor: pointer;
+    }
+    .domain-ring:hover path, .sub-ring:hover path {
+      filter: brightness(1.08);
+    }
+    .outer-sub-ring:hover path {
+      fill: #ffffff !important;
+      stroke-width: 2px !important;
+    }
+    .domain-ring.selected path, .sub-ring.selected path, .outer-sub-ring.selected path {
+      stroke: var(--ink) !important;
+      stroke-width: 2.5px !important;
+      filter: brightness(1.12);
+    }
+
+    /* SVG Tooltip */
+    #tooltip {
+      position: fixed;
+      background: var(--ink);
+      color: #ffffff;
+      padding: 8px 14px;
+      font-family: 'Space Mono', monospace;
+      font-size: 11px;
+      border-radius: 4px;
+      pointer-events: none;
+      display: none;
+      z-index: 1000;
+      box-shadow: 0 4px 15px rgba(0,0,0,0.2);
+      max-width: 320px;
+      line-height: 1.4;
+    }
+
+    /* Responsive Queries */
+    @media (max-width: 1080px) {
+      .layout {
+        flex-direction: column;
+        height: auto;
+      }
+      .wheel-area {
+        width: 100%;
+        border-right: none;
+        border-bottom: 2px solid var(--ink);
+        padding: 25px;
+      }
+      #wheel {
+        width: 520px;
+        height: 520px;
+      }
+      .detail-panel {
+        padding: 35px 30px;
+        height: auto;
+      }
+      .legend {
+        flex-wrap: wrap;
+        height: auto;
+      }
+      .legend-item {
+        flex: 1 0 33.33%;
+        height: 45px;
+        border-bottom: 1px solid var(--border);
+      }
+    }
+
+    @media (max-width: 650px) {
+      header {
+        padding: 0 20px;
+        height: 65px;
+      }
+      .logo {
+        font-size: 28px;
+        letter-spacing: 5px;
+      }
+      .header-title {
+        display: none;
+      }
+      #wheel {
+        width: 360px;
+        height: 360px;
+      }
+      .detail-panel {
+        padding: 25px 20px;
+      }
+      .comp-name {
+        font-size: 26px;
+      }
+      .legend-item {
+        flex: 1 0 50%;
+      }
+    }
+  </style>
+</head>
+<body>
+
+  <header>
+    <div class="logo">
+      <span>Y</span><span>O</span><span>L</span><span>O</span>
+    </div>
+    <div class="header-title">
+      YOLO Real-Time Object Detection Framework — Interactive Wheel
+    </div>
+  </header>
+
+  <div class="layout">
+    <div class="wheel-area">
+      <svg id="wheel" viewBox="-300 -300 600 600"></svg>
+    </div>
+    <div class="detail-panel">
+      <div class="panel-inner">
+        <button id="back-btn" class="back-btn" onclick="goBack()">
+          ← Back
+        </button>
+        <div id="breadcrumb-container" class="breadcrumb"></div>
+        <div id="empty-state" class="empty-state">
+          <strong>Interactive Navigation:</strong><br><br>
+          • <strong>Center Circle (YOLO)</strong>: Click to view complete YOLO Overview & Architecture Philosophy.<br>
+          • <strong>Inner Ring (First Layer)</strong>: Click to view YOLO Generation Era.<br>
+          • <strong>Middle Ring (Second Layer)</strong>: Click to view Specific YOLO Model Version.<br>
+          • <strong>Outer Ring (Third Layer)</strong>: Click to view Key Architectural Innovations & Features ONLY.
+        </div>
+        <div id="cards-container"></div>
+      </div>
+    </div>
+  </div>
+
+  <div id="legend" class="legend"></div>
+  <div id="tooltip"></div>
+
+  <script>
+    // =====================================
+    // YOLO EVOLUTION FRAMEWORK DATASET
+    // Comprehensive architectural breakdown from YOLOv1 to YOLO11 & RT-DETR
+    // =====================================
+
+    const YOLO_CENTER_OVERVIEW = {
+      name: "You Only Look Once (YOLO) Framework",
+      tag: "CORE FRAMEWORK",
+      def: "YOLO (You Only Look Once) is a revolutionary single-stage object detection paradigm that reframed object detection from a two-step proposal-plus-classification pipeline (like R-CNN) into a single end-to-end spatial regression task. By passing an input image through a single convolutional neural network, YOLO simultaneously predicts bounding box coordinates and class probabilities directly from full images in real-time."
+    };
+
+    const DOMAINS = [
+      {
+        id: "d0",
+        code: "C",
+        label: "Classic\nSingle-Stage",
+        name: "Classic Single-Stage Foundation (2015-2018)",
+        startDeg: 330,
+        endDeg: 390,
+        color: "#5e4b8b",       // Dark Purple
+        midColor: "#a395c9",    // Medium Purple
+        lightColor: "#ece8f5",  // Light Tint Fill
+        def: "Created by Joseph Redmon, Ali Farhadi, and Santosh Divvala, this foundational era introduced grid-based bounding box regression, bounding box anchor priors, and multiscale feature pyramids with DarkNet backbones.",
+        subs: [
+          {
+            id: "s0_0",
+            label: "YOLOv1\n(2015)",
+            name: "YOLOv1 — You Only Look Once (CVPR 2016)",
+            startDeg: 370,
+            endDeg: 390,
+            def: "Introduced by Joseph Redmon et al., YOLOv1 treats object detection as a single regression problem from image pixels directly to bounding box coordinates and class probabilities. Runs at 45 FPS on Titan X GPU.",
+            competencies: [
+              {
+                name: "7x7 Grid Bounding Box Regression",
+                def: "Divides input image into an S x S (7x7) grid. If an object's center falls within a grid cell, that grid cell is responsible for predicting B=2 bounding boxes and 20 Pascal VOC class probabilities."
+              },
+              {
+                name: "Single Shot End-to-End Inference",
+                def: "Eliminates region proposal networks (RPN) and sliding windows. Evaluates full image context during prediction, significantly reducing background false positives compared to Fast R-CNN."
+              },
+              {
+                name: "Sum-Squared Error Loss Function",
+                def: "Uses a composite sum-squared error loss combining coordinate loss (weighted by lambda_coord=5), confidence loss, and classification loss (weighted by lambda_noobj=0.5)."
+              }
+            ]
+          },
+          {
+            id: "s0_1",
+            label: "YOLOv2 / 9000\n(2016)",
+            name: "YOLOv2 & YOLO9000 — Better, Faster, Stronger (CVPR 2017)",
+            startDeg: 350,
+            endDeg: 370,
+            def: "Introduced K-means anchor box priors, Darknet-19 backbone, high-resolution classifier pretraining, Batch Normalization, and WordTree hierarchical classification enabling real-time detection of over 9000 object categories.",
+            competencies: [
+              {
+                name: "K-Means Anchor Box Priors",
+                def: "Replaced hand-crafted anchor aspect ratios with K-means clustering on training dataset ground-truth bounding boxes, improving IOU alignment and recall."
+              },
+              {
+                name: "Darknet-19 & Batch Normalization",
+                def: "Custom 19-layer backbone with 1x1 convolutions for channel reduction. Batch Normalization added to all convolutional layers, improving mAP by 2% and eliminating dropout requirement."
+              },
+              {
+                name: "WordTree 9000 Class Taxonomy",
+                def: "Combines ImageNet classification and COCO detection datasets using a hierarchical WordNet tree structure to perform joint detection and classification on 9000+ classes."
+              }
+            ]
+          },
+          {
+            id: "s0_2",
+            label: "YOLOv3\n(2018)",
+            name: "YOLOv3 — An Incremental Improvement (2018)",
+            startDeg: 330,
+            endDeg: 350,
+            def: "Introduced Darknet-53 backbone with residual connections, multi-scale predictions across 3 pyramid levels (Feature Pyramid Network), and independent logistic classifiers replacing Softmax for overlapping multilabel objects.",
+            competencies: [
+              {
+                name: "Darknet-53 & Residual Connections",
+                def: "53-layer convolutional network featuring skip/residual connections inspired by ResNet, outperforming ResNet-101 in speed while maintaining equal accuracy."
+              },
+              {
+                name: "Multi-Scale FPN Predictions (3 Scales)",
+                def: "Predicts bounding boxes at 3 different spatial scale resolutions (stride 32, 16, 8) using Feature Pyramid Network structures, dramatically boosting small object detection."
+              },
+              {
+                name: "Binary Cross-Entropy Loss",
+                def: "Replaces Softmax with independent binary cross-entropy (BCE) loss for each class, allowing accurate multi-label classification (e.g. Woman and Person simultaneously)."
+              }
+            ]
+          }
+        ]
+      },
+      {
+        id: "d1",
+        code: "M",
+        label: "Scaled &\nProduction",
+        name: "Scaled & Production YOLO (2020)",
+        startDeg: 30,
+        endDeg: 90,
+        color: "#005b94",       // Deep Blue
+        midColor: "#6faad1",    // Medium Blue
+        lightColor: "#e1eff8",  // Light Tint Fill
+        def: "Spearheaded by Alexey Bochkovskiy and Glenn Jocher, this era converted YOLO into a modular, production-ready PyTorch ecosystem featuring Cross-Stage Partial Networks (CSPNet), Mosaic augmentation, and SPPF bottleneck blocks.",
+        subs: [
+          {
+            id: "s1_0",
+            label: "YOLOv4\n(2020)",
+            name: "YOLOv4 — Optimal Speed and Accuracy of Object Detection",
+            startDeg: 30,
+            endDeg: 50,
+            def: "Authored by Alexey Bochkovskiy, Chien-Yao Wang, and Hong-Yuan Mark Liao. Introduced Bag of Freebies (BoF) and Bag of Specials (BoS), CSPDarknet53, PANet neck, and Mosaic augmentation.",
+            competencies: [
+              {
+                name: "CSPDarknet53 & PANet Neck",
+                def: "Splits feature maps into two pathways to reduce computational redundancy by 20% while maintaining rich gradient combination across Path Aggregation Network (PANet)."
+              },
+              {
+                name: "Mosaic & CutMix Augmentation",
+                def: "Combines 4 training images into a single training sample, enabling batch size optimization and improving detection of mini objects in complex contexts."
+              },
+              {
+                name: "Mish Activation & CIoU Loss",
+                def: "Replaced LeakyReLU with smooth non-monotonic Mish activation and adopted Complete IoU (CIoU) loss accounting for overlap area, aspect ratio, and center distance."
+              }
+            ]
+          },
+          {
+            id: "s1_1",
+            label: "YOLOv5\n(2020)",
+            name: "YOLOv5 — PyTorch Ecosystem & Production Scaling",
+            startDeg: 50,
+            endDeg: 70,
+            def: "Developed by Glenn Jocher (Ultralytics). Native PyTorch implementation offering automated anchor recalculation, Focus layer, Spatial Pyramid Pooling Fast (SPPF), and seamless ONNX/TensorRT deployment.",
+            competencies: [
+              {
+                name: "PyTorch Native Ecosystem & Modular Architecture",
+                def: "First mainstream YOLO built purely in PyTorch with automated hyperparameter evolution, export to 15+ formats, and modular YAML configuration."
+              },
+              {
+                name: "SPPF (Spatial Pyramid Pooling Fast)",
+                def: "Optimized SPP block using sequential 5x5 MaxPool layers instead of parallel 5x5, 9x9, 13x13 pools, doubling feature pooling speed with identical output."
+              },
+              {
+                name: "Auto-Anchor Calculation",
+                def: "Automatically evaluates custom dataset bounding box distributions before training and recalculates optimal anchor dimensions using K-means and genetic algorithms."
+              }
+            ]
+          },
+          {
+            id: "s1_2",
+            label: "Scaled-YOLOv4\n(2020)",
+            name: "Scaled-YOLOv4 — Scaling Cross Stage Partial Network",
+            startDeg: 70,
+            endDeg: 90,
+            def: "Systematic model scaling network (YOLOv4-Large, YOLOv4-Tiny, YOLOv4-P5/P6/P7) designed for embedded edge devices up to multi-GPU cloud servers.",
+            competencies: [
+              {
+                name: "Compound Model Scaling Engine",
+                def: "Systematically scales depth, width, resolution, and structure simultaneously to achieve optimal speed-accuracy tradeoff curves."
+              },
+              {
+                name: "YOLOv4-Tiny for Edge AI",
+                def: "Lightweight 2-scale architecture optimized for Jetson Nano and mobile NPU processors achieving 400+ FPS."
+              },
+              {
+                name: "YOLOv4-P6/P7 High Resolution Heads",
+                def: "Expands stride levels to 64px for ultra-high-resolution 1280x1280 satellite and drone imagery analysis."
+              }
+            ]
+          }
+        ]
+      },
+      {
+        id: "d2",
+        code: "A",
+        label: "Anchor-Free &\nIndustrial",
+        name: "Anchor-Free & Industrial Scaling (2021-2022)",
+        startDeg: 90,
+        endDeg: 150,
+        color: "#00828a",       // Teal
+        midColor: "#61c0c6",    // Medium Teal
+        lightColor: "#e0f4f5",  // Light Tint Fill
+        def: "Eliminated fixed anchor priors in favor of decoupled anchor-free heads, dynamic label assignment (SimOTA), and hardware-aware re-parameterized backbones for industrial inspection.",
+        subs: [
+          {
+            id: "s2_0",
+            label: "YOLOX\n(2021)",
+            name: "YOLOX — Exceeding YOLO Series in 2021",
+            startDeg: 90,
+            endDeg: 110,
+            def: "Authored by Megvii (Zheng Ge et al.). Shifted YOLO to an anchor-free paradigm with a decoupled head and Optimal Transport Assignment (SimOTA), winning 1st place in Streaming Perception Challenge.",
+            competencies: [
+              {
+                name: "Decoupled Detection Head",
+                def: "Separates classification and bounding box regression into two parallel feature paths, accelerating convergence rate by 2x and boosting mAP by 1.1%."
+              },
+              {
+                name: "Anchor-Free Detection Scheme",
+                def: "Reduces predictions per grid cell from 3 anchors to 1 center point regression, decreasing parameter count and eliminating heuristic anchor tuning."
+              },
+              {
+                name: "SimOTA Dynamic Label Assignment",
+                def: "Formulates label assignment as an Optimal Transport Problem, dynamically selecting top-k positive ground-truth candidates based on matching cost."
+              }
+            ]
+          },
+          {
+            id: "s2_1",
+            label: "YOLOv6\n(2022)",
+            name: "YOLOv6 — Single-Stage Object Detector for Industrial Applications",
+            startDeg: 110,
+            endDeg: 130,
+            def: "Created by Meituan. Tailored for industrial hardware using RepVGG re-parameterized backbones, BiC (Bidirectional Concatenation) neck, and Task-Aligned Assignment (TAL).",
+            competencies: [
+              {
+                name: "RepVGG Re-parameterization Backbone",
+                def: "Uses multi-branch Conv+BN layers during training for rich representation, which collapses mathematically into a single 3x3 Conv for blazing GPU inference."
+              },
+              {
+                name: "Task-Aligned Assignor (TAL)",
+                def: "Dynamically calculates joint alignment score between classification probability and bounding box IoU to select optimal positive labels."
+              },
+              {
+                name: "VariFocal & Distribution Focal Loss",
+                def: "Adopts VFL for asymmetric weighting of positive/negative samples and DFL for modeling bounding box location as a continuous probability distribution."
+              }
+            ]
+          },
+          {
+            id: "s2_2",
+            label: "YOLOv6 v3.0\n(2023)",
+            name: "YOLOv6 v3.0 — Enhanced Detector Performance",
+            startDeg: 130,
+            endDeg: 150,
+            def: "Upgraded version featuring Anchor-Aided Training (AAT) and enhanced quantization-aware training (QAT) for INT8 deployment.",
+            competencies: [
+              {
+                name: "Anchor-Aided Training (AAT)",
+                def: "Employs auxiliary anchor-based heads during training to guide anchor-free core feature learning without adding inference latency."
+              },
+              {
+                name: "INT8 Quantization-Aware Design",
+                def: "Incorporates RepOptimizer to eliminate quantization noise, ensuring near-lossless INT8 throughput on TensorRT edge accelerators."
+              },
+              {
+                name: "Enhanced Bi-directional Feature Fusion",
+                def: "Redesigned feature pyramid network with BiC routing to eliminate feature bottlenecking between low and high resolution maps."
+              }
+            ]
+          }
+        ]
+      },
+      {
+        id: "d3",
+        code: "T",
+        label: "Re-param &\nE-ELAN",
+        name: "Re-parameterization & E-ELAN Era (2022)",
+        startDeg: 150,
+        endDeg: 210,
+        color: "#d9531e",       // Terracotta / Orange
+        midColor: "#eb926f",    // Medium Orange
+        lightColor: "#fcebe5",  // Light Tint Fill
+        def: "Introduced Extended Efficient Layer Aggregation Networks (E-ELAN) and trainable re-parameterization to optimize gradient propagation pathways and model capacity without inference cost.",
+        subs: [
+          {
+            id: "s3_0",
+            label: "YOLOv7\n(2022)",
+            name: "YOLOv7 — Trainable Bag-of-Freebies Sets New State-of-the-Art",
+            startDeg: 190,
+            endDeg: 210,
+            def: "Authored by Chien-Yao Wang, Alexey Bochkovskiy, and Hong-Yuan Mark Liao. Outperformed all known object detectors in speed and accuracy from 5 FPS to 160 FPS.",
+            competencies: [
+              {
+                name: "E-ELAN (Extended Efficient Layer Aggregation Network)",
+                def: "Controls shortest and longest gradient paths across layers, continuously enhancing learning capacity without destroying existing gradient paths."
+              },
+              {
+                name: "Coarse-to-Fine Lead Guided Label Assignment",
+                def: "Generates soft labels from the lead head to guide both lead head and auxiliary head training, accelerating deep model convergence."
+              },
+              {
+                name: "Model Re-parameterization Architecture",
+                def: "Integrates RepConv into residual and concatenation blocks, combining multi-branch capacity with single-path inference speed."
+              }
+            ]
+          },
+          {
+            id: "s3_1",
+            label: "YOLOv7-X / W6\n(2022)",
+            name: "YOLOv7 Scaled Variants (P5 / P6 / Cloud)",
+            startDeg: 170,
+            endDeg: 190,
+            def: "Cloud and high-resolution scaling of YOLOv7 using compound scaling of depth, width, and stage architectures for server-grade deployment.",
+            competencies: [
+              {
+                name: "Compound Architecture Scaling for Re-param",
+                def: "Simultaneously scales transition layer channel width and depth when expanding network layers to preserve optimal RepConv geometry."
+              },
+              {
+                name: "P6/P7 Auxiliary Detection Heads",
+                def: "Adds 4th and 5th scale prediction heads to process 1280x1280 and 1536x1536 inputs for micro-target identification."
+              },
+              {
+                name: "Edge-to-Cloud Performance Sweep",
+                def: "Spans from 36 FPS (YOLOv7-E6) to 160 FPS (YOLOv7-Tiny) with COCO mAP ranging from 35.2% to 56.8%."
+              }
+            ]
+          },
+          {
+            id: "s3_2",
+            label: "YOLOv7-Tiny\n(2022)",
+            name: "YOLOv7-Tiny — Edge-Optimized Re-param Model",
+            startDeg: 150,
+            endDeg: 170,
+            def: "Leaning variant utilizing OSALAN (One-Shot Aggregation Layer Network) and LeakyReLU activations optimized for low-power edge platforms.",
+            competencies: [
+              {
+                name: "OSALAN Aggregation Architecture",
+                def: "Streamlined layer aggregation network requiring 50% fewer memory access operations (MAC) per forward pass."
+              },
+              {
+                name: "LeakyReLU Non-Linear Scaling",
+                def: "Uses LeakyReLU(0.1) activations for direct hardware compilation onto microcontroller and DSP accelerators."
+              },
+              {
+                name: "Ultra-Low Parameter Footprint",
+                def: "Contains only 6.2M parameters and 13.7G FLOPs while delivering 35.2% COCO mAP at 160+ FPS on GTX 1080Ti."
+              }
+            ]
+          }
+        ]
+      },
+      {
+        id: "d4",
+        code: "D",
+        label: "Dual-Label &\nUnified",
+        name: "Unified & Dual-Assignment YOLO (2023-2024)",
+        startDeg: 210,
+        endDeg: 270,
+        color: "#d99400",       // Amber / Yellow
+        midColor: "#f0c361",    // Medium Amber
+        lightColor: "#fff6e0",  // Light Tint Fill
+        def: "Introduced C2f/C3k building blocks, Programmable Gradient Information (PGI), GELAN, and NMS-free Dual Label Assignment to eliminate post-processing bottlenecks.",
+        subs: [
+          {
+            id: "s4_0",
+            label: "YOLOv8\n(2023)",
+            name: "YOLOv8 — Ultralytics State-of-the-Art Architecture",
+            startDeg: 250,
+            endDeg: 270,
+            def: "Developed by Ultralytics. Introduced C2f module, anchor-free decoupled head, Distribution Focal Loss (DFL), and multi-task capability (Detection, Segmentation, Pose, OBB).",
+            competencies: [
+              {
+                name: "C2f (Cross-Stage Partial Bottleneck with 2 Convs)",
+                def: "Combines high-level features with contextual information by fusing bottleneck outputs across multiple skip connections, enhancing gradient flow."
+              },
+              {
+                name: "Decoupled Anchor-Free Head with DFL",
+                def: "Eliminated objectness branch entirely. Predicts class probabilities directly alongside Distribution Focal Loss for fine-grained bounding box regression."
+              },
+              {
+                name: "Unified Multi-Task Head Architecture",
+                def: "Supports Object Detection, Instance Segmentation (YOLOv8-seg), Pose Estimation (YOLOv8-pose), and Oriented Bounding Boxes (YOLOv8-obb) within a single codebase."
+              }
+            ]
+          },
+          {
+            id: "s4_1",
+            label: "YOLOv9\n(2024)",
+            name: "YOLOv9 — Learning What You Want to Learn Using Programmable Gradient Information",
+            startDeg: 230,
+            endDeg: 250,
+            def: "Authored by Chien-Yao Wang et al. Solved Information Bottleneck in deep networks using Programmable Gradient Information (PGI) and GELAN architecture.",
+            competencies: [
+              {
+                name: "GELAN (Generalized Efficient Layer Aggregation Network)",
+                def: "Combines CSPNet and ELAN into a generalized architecture accepting arbitrary computational block modules for superior parameter utilization."
+              },
+              {
+                name: "PGI (Programmable Gradient Information)",
+                def: "Generates auxiliary gradients via reversible functions to prevent feature information loss across deep neural network layers."
+              },
+              {
+                name: "Information Bottleneck Solution",
+                def: "Ensures target object spatial details are retained at deep layers, improving small and occluded object detection performance."
+              }
+            ]
+          },
+          {
+            id: "s4_2",
+            label: "YOLOv10\n(2024)",
+            name: "YOLOv10 — Real-Time End-to-End Object Detection",
+            startDeg: 210,
+            endDeg: 230,
+            def: "Authored by Tsinghua University (Ao Wang et al.). Achieved true NMS-free end-to-end detection via Consistent Dual Assignment and efficiency-accuracy driven design.",
+            competencies: [
+              {
+                name: "NMS-Free Consistent Dual Assignment",
+                def: "Uses one-to-many supervision during training for rich features and one-to-one supervision during inference to eliminate NMS latency."
+              },
+              {
+                name: "Holistic Efficiency-Accuracy Model Design",
+                def: "Replaces redundant 3x3 convolutions with lightweight 1x1 and depthwise separable convolutions, reducing parameters by up to 28%."
+              },
+              {
+                name: "Partial Self-Attention (PSA) Module",
+                def: "Applies self-attention mechanism selectively to high-level features, avoiding spatial latency penalties on low-level maps."
+              }
+            ]
+          }
+        ]
+      },
+      {
+        id: "d5",
+        code: "X",
+        label: "Next-Gen &\nTransformers",
+        name: "Next-Gen & Real-Time Transformers (2024-2026)",
+        startDeg: 270,
+        endDeg: 330,
+        color: "#6b9e3a",       // Olive / Green
+        midColor: "#a3cb7e",    // Medium Green
+        lightColor: "#eef6e6",  // Light Tint Fill
+        def: "The current state-of-the-art era combining CNN feature extraction efficiency with Transformer global attention mechanisms and NMS-free end-to-end execution.",
+        subs: [
+          {
+            id: "s5_0",
+            label: "YOLO11\n(2024)",
+            name: "YOLO11 — Ultralytics Next-Generation Workhorse",
+            startDeg: 270,
+            endDeg: 290,
+            def: "Released by Ultralytics in late 2024. Introduces C3k2 building blocks, C2PSA spatial attention modules, and optimized feature extraction for edge-to-cloud deployment.",
+            competencies: [
+              {
+                name: "C3k2 & C2PSA Spatial Attention Block",
+                def: "Combines 3x3 kernel optimizations with Cross-Stage Partial Spatial Attention (C2PSA), enhancing feature extraction for complex overlapping objects."
+              },
+              {
+                name: "Optimized Multi-Task Head Pipeline",
+                def: "Refined unified head delivering higher mAP with 22% fewer parameters than YOLOv8 while supporting detection, segmentation, pose, and tracking."
+              },
+              {
+                name: "Edge-AI Ultra Performance Tuning",
+                def: "Optimized memory layout and FLOP distribution achieving faster TensorRT FP16/INT8 inference speeds across NVIDIA Jetson and mobile devices."
+              }
+            ]
+          },
+          {
+            id: "s5_1",
+            label: "RT-DETR\n(2024)",
+            name: "RT-DETR — Real-Time Detection Transformer (Baidu)",
+            startDeg: 290,
+            endDeg: 310,
+            def: "Authored by Baidu (Yian Zhao et al.). First real-time end-to-end Vision Transformer object detector beating YOLOv8 in speed and accuracy.",
+            competencies: [
+              {
+                name: "Efficient Hybrid Encoder",
+                def: "Decouples intra-scale interaction and cross-scale feature fusion to process multi-scale Transformer features with low computational complexity."
+              },
+              {
+                name: "IoU-Aware Query Selection",
+                def: "Selects initial object queries for Transformer decoder based on predicted IoU scores rather than classification scores alone."
+              },
+              {
+                name: "Flexible Speed Tuning without Retraining",
+                def: "Allows real-time inference speed adjustment simply by adjusting decoder layer count without retraining the backbone network."
+              }
+            ]
+          },
+          {
+            id: "s5_2",
+            label: "RT-DETRv2\n(2024)",
+            name: "RT-DETRv2 — Improved Baseline & Flexible Deployment",
+            startDeg: 310,
+            endDeg: 330,
+            def: "Enhanced real-time Transformer detector with simplified decoder strategy, improved dynamic query selection, and zero NMS latency.",
+            competencies: [
+              {
+                name: "Simplified Transformer Decoder Strategy",
+                def: "Optimizes cross-attention calculations and query refinement steps, lowering memory bandwidth consumption on embedded hardware."
+              },
+              {
+                name: "End-to-End Zero NMS Latency",
+                def: "Directly outputs top-k non-overlapping object bounding boxes, guaranteeing fixed execution latency regardless of scene clutter."
+              },
+              {
+                name: "Open-Vocabulary & Multimodal Foundation",
+                def: "Extends vision transformer backbone to accept text prompts and zero-shot category identification."
+              }
+            ]
+          }
+        ]
+      }
+    ];
+
+    // =====================================
+    // SVG WHEEL ENGINE (Non-Overlapping Clear Geometry)
+    // =====================================
+
+    const svg = document.getElementById("wheel");
+    const NS = "http://www.w3.org/2000/svg";
+    const tooltip = document.getElementById("tooltip");
+
+    // Geometry Radii
+    const R0 = 60;  // Center circle radius
+    const R1 = 60;  // Domain inner
+    const R2 = 145; // Domain outer
+    const R3 = 210; // Sub-domain outer
+    const R4 = 288; // Outer Competency sector end
+
+    function polar(r, deg) {
+      let a = (deg - 90) * Math.PI / 180;
+      return [r * Math.cos(a), r * Math.sin(a)];
+    }
+
+    function arcPath(r1, r2, s, e) {
+      let diff = e - s;
+      if (diff <= 0) diff += 360;
+      let eActual = s + diff;
+      let p1 = polar(r1, s);
+      let p2 = polar(r1, eActual);
+      let p3 = polar(r2, eActual);
+      let p4 = polar(r2, s);
+      let large = diff > 180 ? 1 : 0;
+      return `M ${p1[0]} ${p1[1]} A ${r1} ${r1} 0 ${large} 1 ${p2[0]} ${p2[1]} L ${p3[0]} ${p3[1]} A ${r2} ${r2} 0 ${large} 0 ${p4[0]} ${p4[1]} Z`;
+    }
+
+    function createPath(r1, r2, s, e, color, stroke = "#ffffff", strokeWidth = "1.5") {
+      let path = document.createElementNS(NS, "path");
+      path.setAttribute("d", arcPath(r1, r2, s, e));
+      path.setAttribute("fill", color);
+      path.setAttribute("stroke", stroke);
+      path.setAttribute("stroke-width", strokeWidth);
+      return path;
+    }
+
+    function mid(s, e) {
+      let diff = e - s;
+      if (diff <= 0) diff += 360;
+      return s + diff / 2;
+    }
+
+    // Build the Wheel Elements
+    DOMAINS.forEach(d => {
+      // 1. Domain Ring Segment
+      let gDom = document.createElementNS(NS, "g");
+      gDom.dataset.id = d.id;
+      gDom.dataset.type = "domain";
+      gDom.classList.add("domain-ring");
+      gDom.appendChild(createPath(R1, R2, d.startDeg, d.endDeg, d.color));
+
+      let midAngle = mid(d.startDeg, d.endDeg);
+
+      // Badge Circle at r = 82
+      let badgePos = polar(82, midAngle);
+      let badgeCircle = document.createElementNS(NS, "circle");
+      badgeCircle.setAttribute("cx", badgePos[0]);
+      badgeCircle.setAttribute("cy", badgePos[1]);
+      badgeCircle.setAttribute("r", "11");
+      badgeCircle.setAttribute("fill", "#ffffff");
+      badgeCircle.setAttribute("stroke", d.color);
+      badgeCircle.setAttribute("stroke-width", "1");
+      badgeCircle.style.pointerEvents = "none";
+      gDom.appendChild(badgeCircle);
+
+      let badgeText = document.createElementNS(NS, "text");
+      badgeText.setAttribute("x", badgePos[0]);
+      badgeText.setAttribute("y", badgePos[1]);
+      badgeText.setAttribute("text-anchor", "middle");
+      badgeText.setAttribute("dominant-baseline", "central");
+      badgeText.setAttribute("font-family", "Space Mono");
+      badgeText.setAttribute("font-size", "11");
+      badgeText.setAttribute("font-weight", "700");
+      badgeText.setAttribute("fill", d.color);
+      badgeText.style.pointerEvents = "none";
+      badgeText.textContent = d.code;
+      gDom.appendChild(badgeText);
+
+      // Domain Text Label at r = 118 (Zero Overlap!)
+      let textPos = polar(118, midAngle);
+      let textG = document.createElementNS(NS, "g");
+      let rot = midAngle;
+      if (midAngle > 90 && midAngle < 270) rot += 180;
+      textG.setAttribute("transform", `translate(${textPos[0]},${textPos[1]}) rotate(${rot})`);
+
+      let lines = d.label.split("\n");
+      lines.forEach((line, i) => {
+        let t = document.createElementNS(NS, "text");
+        t.setAttribute("x", 0);
+        t.setAttribute("y", (i - (lines.length - 1) / 2) * 9);
+        t.setAttribute("text-anchor", "middle");
+        t.setAttribute("dominant-baseline", "middle");
+        t.setAttribute("font-family", "DM Sans");
+        t.setAttribute("font-size", "7.8");
+        t.setAttribute("font-weight", "700");
+        t.setAttribute("fill", "#ffffff");
+        t.style.pointerEvents = "none";
+        t.textContent = line;
+        textG.appendChild(t);
+      });
+      gDom.appendChild(textG);
+      svg.appendChild(gDom);
+
+      // Sub-domains & Outer Competency Sectors
+      d.subs.forEach(s => {
+        // 2. Sub-domain Ring Segment (Middle Ring)
+        let gSub = document.createElementNS(NS, "g");
+        gSub.dataset.id = s.id;
+        gSub.dataset.type = "sub";
+        gSub.dataset.domainId = d.id;
+        gSub.classList.add("sub-ring");
+        gSub.appendChild(createPath(R2, R3, s.startDeg, s.endDeg, d.midColor));
+
+        let subMid = mid(s.startDeg, s.endDeg);
+        let subPos = polar((R2 + R3) / 2, subMid);
+        let subLines = s.label.split("\n");
+        let subG = document.createElementNS(NS, "g");
+        let subRot = subMid;
+        if (subMid > 90 && subMid < 270) subRot += 180;
+        subG.setAttribute("transform", `translate(${subPos[0]},${subPos[1]}) rotate(${subRot})`);
+        subLines.forEach((line, i) => {
+          let t = document.createElementNS(NS, "text");
+          t.setAttribute("x", 0);
+          t.setAttribute("y", (i - (subLines.length - 1) / 2) * 9);
+          t.setAttribute("text-anchor", "middle");
+          t.setAttribute("dominant-baseline", "middle");
+          t.setAttribute("font-family", "DM Sans");
+          t.setAttribute("font-size", "7.5");
+          t.setAttribute("font-weight", "700");
+          t.setAttribute("fill", "#ffffff");
+          t.style.pointerEvents = "none";
+          t.textContent = line;
+          subG.appendChild(t);
+        });
+        gSub.appendChild(subG);
+        svg.appendChild(gSub);
+
+        // 3. Outer Ring Sector: Displays ALL Competencies for this Sub-domain Together
+        let gOuterSub = document.createElementNS(NS, "g");
+        gOuterSub.dataset.id = s.id;
+        gOuterSub.dataset.type = "outer_group";
+        gOuterSub.dataset.domainId = d.id;
+        gOuterSub.classList.add("outer-sub-ring");
+        
+        let path = createPath(R3, R4, s.startDeg, s.endDeg, d.lightColor, "#ffffff", "1.5");
+        gOuterSub.appendChild(path);
+
+        let outerMid = mid(s.startDeg, s.endDeg);
+        let outerPos = polar((R3 + R4) / 2, outerMid);
+        let outerG = document.createElementNS(NS, "g");
+        let outerRot = outerMid;
+        if (outerMid > 90 && outerMid < 270) outerRot += 180;
+        outerG.setAttribute("transform", `translate(${outerPos[0]},${outerPos[1]}) rotate(${outerRot})`);
+
+        let compList = s.competencies;
+        let lineSpacing = compList.length > 2 ? 8 : 9;
+
+        compList.forEach((c, idx) => {
+          let t = document.createElementNS(NS, "text");
+          t.setAttribute("x", 0);
+          t.setAttribute("y", (idx - (compList.length - 1) / 2) * lineSpacing);
+          t.setAttribute("text-anchor", "middle");
+          t.setAttribute("dominant-baseline", "middle");
+          t.setAttribute("font-family", "DM Sans");
+          t.setAttribute("font-size", "6.2");
+          t.setAttribute("font-weight", "600");
+          t.setAttribute("fill", "#2b2622");
+          t.style.pointerEvents = "none";
+          
+          let displayTitle = c.name.length > 28 ? c.name.substring(0, 26) + "…" : c.name;
+          t.textContent = "• " + displayTitle;
+          outerG.appendChild(t);
+        });
+
+        gOuterSub.appendChild(outerG);
+        svg.appendChild(gOuterSub);
+      });
+    });
+
+    // 4. Center Circle Elements
+    let centerG = document.createElementNS(NS, "g");
+    centerG.style.cursor = "pointer";
+    centerG.onclick = renderCenterOverview;
+
+    let circle = document.createElementNS(NS, "circle");
+    circle.setAttribute("r", R0);
+    circle.setAttribute("fill", "#ffffff");
+    circle.setAttribute("stroke", "#1a1612");
+    circle.setAttribute("stroke-width", "2");
+    centerG.appendChild(circle);
+
+    let t1 = document.createElementNS(NS, "text");
+    t1.setAttribute("x", 0);
+    t1.setAttribute("y", -14);
+    t1.setAttribute("text-anchor", "middle");
+    t1.setAttribute("font-family", "DM Serif Display");
+    t1.setAttribute("font-size", "22");
+    t1.setAttribute("font-weight", "700");
+    t1.setAttribute("fill", "#1a1612");
+    t1.textContent = "YOLO";
+    centerG.appendChild(t1);
+
+    let t2 = document.createElementNS(NS, "text");
+    t2.setAttribute("x", 0);
+    t2.setAttribute("y", 3);
+    t2.setAttribute("text-anchor", "middle");
+    t2.setAttribute("font-family", "DM Sans");
+    t2.setAttribute("font-size", "10");
+    t2.setAttribute("font-weight", "700");
+    t2.setAttribute("fill", "#1a1612");
+    t2.textContent = "Real-Time Object";
+    centerG.appendChild(t2);
+
+    let t3 = document.createElementNS(NS, "text");
+    t3.setAttribute("x", 0);
+    t3.setAttribute("y", 17);
+    t3.setAttribute("text-anchor", "middle");
+    t3.setAttribute("font-family", "DM Sans");
+    t3.setAttribute("font-size", "10");
+    t3.setAttribute("font-weight", "700");
+    t3.setAttribute("fill", "#1a1612");
+    t3.textContent = "Detection";
+    centerG.appendChild(t3);
+
+    svg.appendChild(centerG);
+
+    // Tooltip Hover Listeners
+    document.querySelectorAll(".domain-ring, .sub-ring, .outer-sub-ring").forEach(el => {
+      el.addEventListener("mousemove", e => {
+        let type = el.dataset.type;
+        let id = el.dataset.id;
+        let label = "";
+        
+        if (type === "domain") {
+          let d = DOMAINS.find(x => x.id === id);
+          label = `<strong>YOLO Era (${d.code}):</strong> ${d.name}`;
+        } else if (type === "sub") {
+          let s = findSub(id);
+          label = `<strong>Model Version:</strong> ${s.name}<br><span style="color:#b0b0b0; font-size:10px;">Click to view Model Version Architecture</span>`;
+        } else if (type === "outer_group") {
+          let s = findSub(id);
+          label = `<strong>Key Innovations:</strong> ${s.name}<br><span style="color:#ffd700; font-size:10px;">Click to view all ${s.competencies.length} technical highlights ONLY</span>`;
+        }
+
+        tooltip.innerHTML = label;
+        tooltip.style.display = "block";
+        tooltip.style.left = (e.clientX + 15) + "px";
+        tooltip.style.top = (e.clientY + 15) + "px";
+      });
+
+      el.addEventListener("mouseleave", () => {
+        tooltip.style.display = "none";
+      });
+    });
+
+
+    // =====================================
+    // NAVIGATION ENGINE (Exact Layer-by-Layer Separation)
+    // =====================================
+
+    const cardsContainer = document.getElementById("cards-container");
+    const emptyState = document.getElementById("empty-state");
+    const backBtn = document.getElementById("back-btn");
+    const breadcrumbContainer = document.getElementById("breadcrumb-container");
+
+    let currentNavState = {
+      type: null, // "center", "domain", "sub", "outer_group"
+      domainId: null,
+      subId: null
+    };
+
+    function findSub(subId) {
+      for (let d of DOMAINS) {
+        let s = d.subs.find(x => x.id === subId);
+        if (s) return s;
+      }
+      return null;
+    }
+
+    function findParentsOfSub(subId) {
+      for (let d of DOMAINS) {
+        let s = d.subs.find(x => x.id === subId);
+        if (s) return { domain: d, sub: s };
+      }
+      return null;
+    }
+
+    function resetView() {
+      currentNavState = { type: null, domainId: null, subId: null };
+      cardsContainer.innerHTML = "";
+      emptyState.style.display = "block";
+      backBtn.classList.remove("visible");
+      breadcrumbContainer.innerHTML = "";
+      
+      document.querySelectorAll(".domain-ring, .sub-ring, .outer-sub-ring").forEach(el => {
+        el.classList.remove("selected");
+        el.style.opacity = "1";
+      });
+    }
+
+    function renderCenterOverview() {
+      emptyState.style.display = "none";
+      cardsContainer.innerHTML = "";
+      currentNavState = { type: "center", domainId: null, subId: null };
+
+      let card = document.createElement("div");
+      card.className = "comp-card active";
+
+      let html = `
+        <span class="comp-tag" style="background:#1a1612; color:#fff;">YOLO • CORE PARADIGM</span>
+        <div class="comp-name" style="color:#1a1612">${YOLO_CENTER_OVERVIEW.name}</div>
+        <div class="comp-item-desc">${YOLO_CENTER_OVERVIEW.def}</div>
+        
+        <div class="section-title">YOLO ARCHITECTURAL ERAS (6 CATEGORIES)</div>
+      `;
+
+      DOMAINS.forEach(d => {
+        html += `
+          <div class="clickable-list-item" onclick="selectItem('domain', '${d.id}')">
+            <div>
+              <div style="font-family:'Space Mono'; font-size:11px; color:${d.color}; font-weight:700;">ERA (${d.code})</div>
+              <div class="item-title">${d.name}</div>
+            </div>
+            <span class="item-arrow">→</span>
+          </div>
+        `;
+      });
+
+      card.innerHTML = html;
+      cardsContainer.appendChild(card);
+
+      breadcrumbContainer.innerHTML = `<span class="breadcrumb-item" onclick="resetView()">Home</span> <span class="breadcrumb-separator">/</span> <span class="breadcrumb-current">YOLO Core</span>`;
+      backBtn.classList.add("visible");
+    }
+
+    function selectItem(type, id) {
+      emptyState.style.display = "none";
+      cardsContainer.innerHTML = "";
+
+      if (type === "domain") {
+        let d = DOMAINS.find(x => x.id === id);
+        currentNavState = { type: "domain", domainId: d.id, subId: null };
+        renderDomainPageOnly(d);
+        highlightSvg("domain", d.id);
+      } else if (type === "sub") {
+        let parents = findParentsOfSub(id);
+        currentNavState = { type: "sub", domainId: parents.domain.id, subId: parents.sub.id };
+        renderSubPageOnly(parents.domain, parents.sub);
+        highlightSvg("sub", parents.sub.id);
+      } else if (type === "outer_group") {
+        let parents = findParentsOfSub(id);
+        currentNavState = { type: "outer_group", domainId: parents.domain.id, subId: parents.sub.id };
+        renderOuterCompetencyGroupPage(parents.domain, parents.sub);
+        highlightSvg("outer_group", parents.sub.id);
+      }
+
+      updateBreadcrumb();
+      backBtn.classList.add("visible");
+    }
+
+    function highlightSvg(type, id) {
+      document.querySelectorAll(".domain-ring, .sub-ring, .outer-sub-ring").forEach(el => {
+        el.classList.remove("selected");
+        if (el.dataset.id === id && (el.dataset.type === type || (type === "sub" && el.dataset.type === "sub") || (type === "outer_group" && el.dataset.type === "outer_group"))) {
+          el.classList.add("selected");
+          el.style.opacity = "1";
+        } else {
+          el.style.opacity = "0.75";
+        }
+      });
+    }
+
+    function updateBreadcrumb() {
+      let html = `<span class="breadcrumb-item" onclick="resetView()">Home</span>`;
+      
+      if (currentNavState.domainId) {
+        let d = DOMAINS.find(x => x.id === currentNavState.domainId);
+        html += ` <span class="breadcrumb-separator">/</span> `;
+        if (currentNavState.type === "domain") {
+          html += `<span class="breadcrumb-current" style="color:${d.color}">${d.name}</span>`;
+        } else {
+          html += `<span class="breadcrumb-item" onclick="selectItem('domain', '${d.id}')">${d.name}</span>`;
+        }
+      }
+
+      if (currentNavState.subId) {
+        let s = findSub(currentNavState.subId);
+        html += ` <span class="breadcrumb-separator">/</span> `;
+        if (currentNavState.type === "sub") {
+          html += `<span class="breadcrumb-current">${s.name}</span>`;
+        } else {
+          html += `<span class="breadcrumb-item" onclick="selectItem('sub', '${s.id}')">${s.name}</span>`;
+        }
+      }
+
+      if (currentNavState.type === "outer_group") {
+        let s = findSub(currentNavState.subId);
+        html += ` <span class="breadcrumb-separator">/</span> `;
+        html += `<span class="breadcrumb-current">Key Innovations</span>`;
+      }
+
+      breadcrumbContainer.innerHTML = html;
+    }
+
+    function goBack() {
+      if (currentNavState.type === "outer_group") {
+        selectItem("sub", currentNavState.subId);
+      } else if (currentNavState.type === "sub") {
+        selectItem("domain", currentNavState.domainId);
+      } else if (currentNavState.type === "domain" || currentNavState.type === "center") {
+        resetView();
+      }
+    }
+
+    // =====================================
+    // PAGE RENDERERS (EXACT SPECIFICATION)
+    // =====================================
+
+    // 1. DOMAIN PAGE: Shows ONLY Domain Name, Domain Description, and Sub-domains list
+    function renderDomainPageOnly(d) {
+      let card = document.createElement("div");
+      card.className = "comp-card active";
+
+      let html = `
+        <span class="comp-tag" style="background:${d.color}">${d.code} • ERA CATEGORY</span>
+        <div class="comp-name" style="color:${d.color}">${d.name}</div>
+        <div class="comp-item-desc">${d.def}</div>
+        <div class="section-title">YOLO VERSIONS IN THIS ERA (${d.subs.length})</div>
+      `;
+
+      d.subs.forEach(s => {
+        html += `
+          <div class="clickable-list-item" onclick="selectItem('sub', '${s.id}')">
+            <div>
+              <div style="font-family:'Space Mono'; font-size:11px; color:${d.color}; font-weight:700;">MODEL VERSION</div>
+              <div class="item-title">${s.name}</div>
+            </div>
+            <span class="item-arrow">→</span>
+          </div>
+        `;
+      });
+
+      card.innerHTML = html;
+      cardsContainer.appendChild(card);
+    }
+
+    // 2. SUB-DOMAIN PAGE: Shows ONLY Sub-domain Name, Sub-domain Operational Definition, and Competencies list
+    function renderSubPageOnly(domain, sub) {
+      let card = document.createElement("div");
+      card.className = "comp-card active";
+
+      let html = `
+        <span class="comp-tag" style="background:${domain.color}">${domain.code} • MODEL VERSION</span>
+        <div class="comp-name" style="color:${domain.color}">${sub.name}</div>
+        <div class="comp-item-desc">${sub.def}</div>
+        <div class="section-title">KEY ARCHITECTURAL HIGHLIGHTS</div>
+      `;
+
+      sub.competencies.forEach(c => {
+        html += `
+          <div class="clickable-list-item" onclick="selectItem('outer_group', '${sub.id}')">
+            <div>
+              <div class="item-title" style="font-size:18px;">• ${c.name}</div>
+            </div>
+            <span class="item-arrow">→ View Details</span>
+          </div>
+        `;
+      });
+
+      card.innerHTML = html;
+      cardsContainer.appendChild(card);
+    }
+
+    // 3. OUTER COMPETENCY GROUP PAGE: Shows ONLY Outer Ring Competencies & Definitions (NO Sub-domain description above!)
+    function renderOuterCompetencyGroupPage(domain, sub) {
+      let card = document.createElement("div");
+      card.className = "comp-card active";
+
+      let html = `
+        <span class="comp-tag" style="background:${domain.color}">${domain.code} • TECHNICAL HIGHLIGHTS</span>
+        <div class="comp-name" style="color:${domain.color}">${sub.name}</div>
+        
+        <div class="section-title">KEY INNOVATIONS & MATHEMATICAL FEATURES (${sub.competencies.length})</div>
+        
+        <div class="unified-group-box" style="border-left: 5px solid ${domain.color}">
+      `;
+
+      sub.competencies.forEach((c) => {
+        html += `
+          <div class="group-item">
+            <div class="group-item-title">• ${c.name}</div>
+            <div class="group-item-def">${c.def}</div>
+          </div>
+        `;
+      });
+
+      html += `</div>`;
+
+      card.innerHTML = html;
+      cardsContainer.appendChild(card);
+    }
+
+    // Attach Click Handlers to SVG Wheel Rings
+    document.querySelectorAll(".domain-ring").forEach(el => {
+      el.onclick = () => selectItem("domain", el.dataset.id);
+    });
+
+    document.querySelectorAll(".sub-ring").forEach(el => {
+      el.onclick = () => selectItem("sub", el.dataset.id);
+    });
+
+    document.querySelectorAll(".outer-sub-ring").forEach(el => {
+      el.onclick = () => selectItem("outer_group", el.dataset.id);
+    });
+
+    // Render Bottom Legend matching reference photo
+    const legend = document.getElementById("legend");
+    DOMAINS.forEach(d => {
+      let item = document.createElement("div");
+      item.className = "legend-item";
+      item.innerHTML = `
+        <div class="legend-icon" style="background:${d.color}">${d.code}</div>
+        <div class="legend-text" title="${d.name}">${d.code} = ${d.label.replace(/\n/g,' ')}</div>
+      `;
+      item.onclick = () => selectItem("domain", d.id);
+      legend.appendChild(item);
+    });
+
+  </script>
+</body>
+</html>
